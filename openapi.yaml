@@ -1,0 +1,504 @@
+openapi: 3.0.3
+
+info:
+  title: BulkFollows API
+  description: |
+    Official API for BulkFollows, an SMM (social media marketing) panel for resellers,
+    agencies and creators. Operated by Emam Media LTD (UK) since 2013.
+
+    The API is RPC-style: every call is a `POST` to the single endpoint `/api/v2` with
+    `application/x-www-form-urlencoded` parameters. The `action` parameter selects the
+    operation; the other parameters depend on the action.
+
+    - **Authentication:** every request carries your API key in the `key` form field.
+      Find your key in Account Settings after signing in.
+    - **Response format:** JSON. Errors arrive as `{ "error": "<message>" }`.
+    - **Security note:** keep the API key on your server. Anyone with the key can place
+      paid orders on your account.
+
+    Full documentation, code examples and a Postman collection:
+    - API docs:   https://github.com/bulkfollows/api-docs
+    - Python:     https://github.com/bulkfollows/api-examples-python
+    - Node.js:    https://github.com/bulkfollows/api-examples-nodejs
+    - Postman:    https://github.com/bulkfollows/api-postman-collection
+  version: "2.0.0"
+  contact:
+    name: BulkFollows Support
+    url: https://bulkfollows.com
+  license:
+    name: MIT
+    url: https://github.com/bulkfollows/api-spec/blob/main/LICENSE
+  x-logo:
+    url: https://bulkfollows.com/favicon.ico
+
+servers:
+  - url: https://bulkfollows.com/api
+    description: Production
+
+tags:
+  - name: Services
+    description: Browse the services catalogue
+  - name: Orders
+    description: Place and manage orders
+  - name: Refills
+    description: Request and track refills
+  - name: Account
+    description: Account balance
+
+paths:
+  /v2:
+    post:
+      summary: Dispatch an API action
+      description: |
+        The single endpoint for every BulkFollows API call. The specific operation
+        is chosen by the `action` field in the form body. See each request schema
+        under components for the per-action parameters.
+      operationId: dispatchAction
+      requestBody:
+        required: true
+        content:
+          application/x-www-form-urlencoded:
+            schema:
+              oneOf:
+                - $ref: '#/components/schemas/ServicesRequest'
+                - $ref: '#/components/schemas/BalanceRequest'
+                - $ref: '#/components/schemas/AddOrderDefaultRequest'
+                - $ref: '#/components/schemas/AddOrderCustomCommentsRequest'
+                - $ref: '#/components/schemas/AddOrderMentionsRequest'
+                - $ref: '#/components/schemas/AddOrderMentionsWithHashtagsRequest'
+                - $ref: '#/components/schemas/AddOrderMentionsFromHashtagRequest'
+                - $ref: '#/components/schemas/AddOrderMentionsFromUserFollowersRequest'
+                - $ref: '#/components/schemas/AddOrderCommentLikesRequest'
+                - $ref: '#/components/schemas/AddOrderPollVoteRequest'
+                - $ref: '#/components/schemas/AddOrderInvitesFromGroupsRequest'
+                - $ref: '#/components/schemas/AddOrderSubscriptionsRequest'
+                - $ref: '#/components/schemas/AddOrderWebTrafficRequest'
+                - $ref: '#/components/schemas/OrderStatusRequest'
+                - $ref: '#/components/schemas/MultipleOrdersStatusRequest'
+                - $ref: '#/components/schemas/CancelOrdersRequest'
+                - $ref: '#/components/schemas/RefillRequest'
+                - $ref: '#/components/schemas/MultipleRefillsRequest'
+                - $ref: '#/components/schemas/RefillStatusRequest'
+                - $ref: '#/components/schemas/MultipleRefillStatusRequest'
+              discriminator:
+                propertyName: action
+      responses:
+        '200':
+          description: Request processed. Body may be a success payload or an error object.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - $ref: '#/components/schemas/ServicesResponse'
+                  - $ref: '#/components/schemas/BalanceResponse'
+                  - $ref: '#/components/schemas/AddOrderResponse'
+                  - $ref: '#/components/schemas/OrderStatusResponse'
+                  - $ref: '#/components/schemas/MultipleOrdersStatusResponse'
+                  - $ref: '#/components/schemas/CancelOrdersResponse'
+                  - $ref: '#/components/schemas/RefillCreatedResponse'
+                  - $ref: '#/components/schemas/MultipleRefillsResponse'
+                  - $ref: '#/components/schemas/RefillStatusResponse'
+                  - $ref: '#/components/schemas/MultipleRefillStatusResponse'
+                  - $ref: '#/components/schemas/ErrorResponse'
+
+components:
+
+  schemas:
+
+    # ---- Error envelope ----
+
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+          example: Incorrect order ID
+      required: [error]
+
+    # ---- Request schemas ----
+
+    ServicesRequest:
+      type: object
+      description: List every service available to your account.
+      properties:
+        key:
+          type: string
+          description: Your API key.
+        action:
+          type: string
+          enum: [services]
+      required: [key, action]
+
+    BalanceRequest:
+      type: object
+      description: Return your account balance.
+      properties:
+        key: { type: string }
+        action:
+          type: string
+          enum: [balance]
+      required: [key, action]
+
+    AddOrderDefaultRequest:
+      type: object
+      description: Place a standard quantity-based order (follows, likes, views, …).
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [add] }
+        service: { type: integer, description: Service ID from the services catalogue }
+        link: { type: string, description: Target URL }
+        quantity: { type: integer, description: Number of units }
+        runs: { type: integer, description: 'Optional: runs for drip-feed' }
+        interval: { type: integer, description: 'Optional: minutes between runs' }
+      required: [key, action, service, link, quantity]
+
+    AddOrderCustomCommentsRequest:
+      type: object
+      description: Place a custom-comments order. Comments are delivered one per line.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [add] }
+        service: { type: integer }
+        link: { type: string }
+        comments:
+          type: string
+          description: Newline-separated list of comment strings.
+          example: "Nice post\nGreat content\nLove this"
+      required: [key, action, service, link, comments]
+
+    AddOrderMentionsRequest:
+      type: object
+      description: Place a mentions order using explicit usernames.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [add] }
+        service: { type: integer }
+        link: { type: string }
+        usernames:
+          type: string
+          description: Newline-separated usernames.
+      required: [key, action, service, link, usernames]
+
+    AddOrderMentionsWithHashtagsRequest:
+      type: object
+      description: Mentions order that also embeds hashtags.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [add] }
+        service: { type: integer }
+        link: { type: string }
+        usernames: { type: string, description: Newline-separated usernames }
+        hashtags: { type: string, description: Newline-separated hashtags }
+      required: [key, action, service, link, usernames, hashtags]
+
+    AddOrderMentionsFromHashtagRequest:
+      type: object
+      description: Mentions sourced from users recently posting a given hashtag.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [add] }
+        service: { type: integer }
+        link: { type: string }
+        hashtag: { type: string, description: Source hashtag }
+      required: [key, action, service, link, hashtag]
+
+    AddOrderMentionsFromUserFollowersRequest:
+      type: object
+      description: Mentions sourced from followers of a given account.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [add] }
+        service: { type: integer }
+        link: { type: string }
+        username: { type: string, description: URL of the source account }
+      required: [key, action, service, link, username]
+
+    AddOrderCommentLikesRequest:
+      type: object
+      description: Likes targeted at a specific comment by a named owner.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [add] }
+        service: { type: integer }
+        link: { type: string, description: Target comment URL }
+        username: { type: string, description: Owner of the comment }
+        quantity: { type: integer }
+      required: [key, action, service, link, username, quantity]
+
+    AddOrderPollVoteRequest:
+      type: object
+      description: Vote on a specific poll answer.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [add] }
+        service: { type: integer }
+        link: { type: string, description: Target poll URL }
+        quantity: { type: integer, description: Number of votes }
+        answer_number: { type: integer, description: Which answer to vote for }
+      required: [key, action, service, link, quantity, answer_number]
+
+    AddOrderInvitesFromGroupsRequest:
+      type: object
+      description: Invite users from one or more source groups.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [add] }
+        service: { type: integer }
+        link: { type: string }
+        groups:
+          type: string
+          description: Newline-separated source group names or URLs.
+      required: [key, action, service, link, groups]
+
+    AddOrderSubscriptionsRequest:
+      type: object
+      description: Recurring subscription order delivered in runs.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [add] }
+        service: { type: integer }
+        username: { type: string }
+        min: { type: integer, description: Minimum quantity per run }
+        max: { type: integer, description: Maximum quantity per run }
+        delay:
+          type: integer
+          description: Minutes between runs (preset steps, 0–600)
+        posts: { type: integer, description: 'Optional: cap on posts processed' }
+        old_posts: { type: integer, description: 'Optional: include existing posts' }
+        expiry: { type: string, description: 'Optional: expiry date in d/m/Y format' }
+      required: [key, action, service, username, min, max, delay]
+
+    AddOrderWebTrafficRequest:
+      type: object
+      description: Web-traffic order with device and referrer controls.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [add] }
+        service: { type: integer }
+        link: { type: string, description: Target URL }
+        quantity: { type: integer, description: Number of visits }
+        country: { type: string, description: Country code or full name }
+        device: { type: integer, minimum: 1, maximum: 5, description: Device type (1–5) }
+        type_of_traffic:
+          type: integer
+          enum: [1, 2, 3]
+          description: 1 = Google keyword, 2 = custom referrer, 3 = blank referrer
+        google_keyword:
+          type: string
+          description: Required when type_of_traffic = 1
+        referring_url:
+          type: string
+          description: Required when type_of_traffic = 2
+      required: [key, action, service, link, quantity, country, device, type_of_traffic]
+
+    OrderStatusRequest:
+      type: object
+      description: Check status of a single order.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [status] }
+        order: { type: integer }
+      required: [key, action, order]
+
+    MultipleOrdersStatusRequest:
+      type: object
+      description: Check up to 100 orders in one call.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [status] }
+        orders:
+          type: string
+          description: Comma-separated order IDs (max 100).
+      required: [key, action, orders]
+
+    CancelOrdersRequest:
+      type: object
+      description: Cancel one or more orders. Only works where service.cancel = true.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [cancel] }
+        orders:
+          type: string
+          description: Comma-separated order IDs (max 100).
+      required: [key, action, orders]
+
+    RefillRequest:
+      type: object
+      description: Request a refill for a single order.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [refill] }
+        order: { type: integer }
+      required: [key, action, order]
+
+    MultipleRefillsRequest:
+      type: object
+      description: Request refills for up to 100 orders in one call.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [refill] }
+        orders:
+          type: string
+          description: Comma-separated order IDs (max 100).
+      required: [key, action, orders]
+
+    RefillStatusRequest:
+      type: object
+      description: Check the status of a single refill.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [refill_status] }
+        refill: { type: integer }
+      required: [key, action, refill]
+
+    MultipleRefillStatusRequest:
+      type: object
+      description: Check up to 100 refills in one call.
+      properties:
+        key: { type: string }
+        action: { type: string, enum: [refill_status] }
+        refills:
+          type: string
+          description: Comma-separated refill IDs (max 100).
+      required: [key, action, refills]
+
+    # ---- Response schemas ----
+
+    Service:
+      type: object
+      properties:
+        service:
+          type: integer
+          description: Service ID used when placing an order.
+          example: 1
+        name:
+          type: string
+          example: Example service
+        type:
+          type: string
+          example: Default
+        category:
+          type: string
+        rate:
+          type: string
+          description: Price per 1,000 units, in your account currency.
+          example: "0.90"
+        min:
+          type: string
+          example: "50"
+        max:
+          type: string
+          example: "10000"
+        refill:
+          type: boolean
+        cancel:
+          type: boolean
+
+    ServicesResponse:
+      type: array
+      items:
+        $ref: '#/components/schemas/Service'
+
+    BalanceResponse:
+      type: object
+      properties:
+        balance:
+          type: string
+          example: "100.84292"
+        currency:
+          type: string
+          example: USD
+
+    AddOrderResponse:
+      type: object
+      properties:
+        order:
+          type: integer
+          example: 23501
+
+    OrderStatusResponse:
+      type: object
+      properties:
+        charge: { type: string, example: "0.27819" }
+        start_count: { type: string, example: "3572" }
+        status:
+          type: string
+          enum: [Pending, "In progress", Processing, Completed, Partial, Canceled]
+        remains: { type: string, example: "157" }
+        currency: { type: string, example: USD }
+
+    MultipleOrdersStatusResponse:
+      type: object
+      description: Object keyed by order ID. Each value is either OrderStatusResponse or ErrorResponse.
+      additionalProperties:
+        oneOf:
+          - $ref: '#/components/schemas/OrderStatusResponse'
+          - $ref: '#/components/schemas/ErrorResponse'
+
+    CancelOrdersResponse:
+      type: array
+      items:
+        type: object
+        properties:
+          order: { type: integer }
+          cancel:
+            description: 1 means cancellation accepted; otherwise an ErrorResponse.
+            oneOf:
+              - type: integer
+                enum: [1]
+              - $ref: '#/components/schemas/ErrorResponse'
+
+    RefillCreatedResponse:
+      type: object
+      properties:
+        refill:
+          type: string
+          example: "1"
+
+    MultipleRefillsResponse:
+      type: array
+      items:
+        type: object
+        properties:
+          order: { type: integer }
+          refill:
+            oneOf:
+              - type: string
+              - type: integer
+              - $ref: '#/components/schemas/ErrorResponse'
+
+    RefillStatusResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [Pending, Completed, Rejected]
+
+    MultipleRefillStatusResponse:
+      type: array
+      items:
+        type: object
+        properties:
+          refill: { type: integer }
+          status:
+            oneOf:
+              - type: string
+                enum: [Pending, Completed, Rejected]
+              - $ref: '#/components/schemas/ErrorResponse'
+
+  securitySchemes:
+    apiKey:
+      type: apiKey
+      in: query
+      name: key
+      description: |
+        The BulkFollows API doesn't use a dedicated auth header. Instead, every request
+        includes your API key as the `key` form field in the body. This security scheme
+        is listed here so OpenAPI tooling can prompt for the key.
+
+security:
+  - apiKey: []
+
+externalDocs:
+  description: Complete documentation, examples and Postman collection
+  url: https://github.com/bulkfollows/api-docs
